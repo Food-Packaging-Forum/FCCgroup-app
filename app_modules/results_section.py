@@ -225,7 +225,8 @@ def render_results_section(
         unsafe_allow_html=True,
     )
 
-    filter_col1, filter_col2, filter_col3, filter_col4 = st.columns(4)
+    # Bottom-aligned so the dropdowns stay in one line when a label wraps onto two lines.
+    filter_col1, filter_col2, filter_col3, filter_col4 = st.columns(4, vertical_alignment="bottom")
     with filter_col1:
         if FOOD_CONTACT_CHEMICAL_COLUMN in results_df.columns:
             fcc_filter = st.multiselect(
@@ -261,29 +262,29 @@ def render_results_section(
             row_groups = _row_group_sets(results_df, group_columns)
             available_groups = sorted(set().union(*row_groups)) if len(row_groups) else []
 
-            group_col1, group_col2 = st.columns([2, 1])
-            with group_col1:
-                group_filter = st.multiselect(
-                    "Filter by group",
-                    options=available_groups,
-                    default=None,
-                    key="groups_multiselect",
-                    help=f"Matches a group listed in {' or '.join(group_columns)}, or across both combined.",
+            # The OR/AND choice sits above the dropdown, so the dropdown keeps the full
+            # column width and its bottom stays in line with the other filters. It is
+            # shown from the groups chosen so far, which the widget state already holds.
+            if len(st.session_state.get("groups_multiselect") or []) > 1:
+                logic_operator = st.radio(
+                    "Logic",
+                    options=["OR", "AND"],
+                    index=0,
+                    horizontal=True,
+                    label_visibility="collapsed",
+                    key="logic_operator",
+                    help="OR: Match any selected group | AND: Match all selected groups (across both columns)",
                 )
+            else:
+                logic_operator = "OR"
 
-            with group_col2:
-                if len(group_filter) > 1:
-                    st.markdown("<br>", unsafe_allow_html=True)
-                    logic_operator = st.radio(
-                        "Logic",
-                        options=["OR", "AND"],
-                        index=0,
-                        label_visibility="collapsed",
-                        key="logic_operator",
-                        help="OR: Match any selected group | AND: Match all selected groups (across both columns)",
-                    )
-                else:
-                    logic_operator = "OR"
+            group_filter = st.multiselect(
+                "Filter by group",
+                options=available_groups,
+                default=None,
+                key="groups_multiselect",
+                help=f"Matches a group listed in {' or '.join(group_columns)}, or across both combined.",
+            )
 
             if group_filter:
                 selected = set(group_filter)
