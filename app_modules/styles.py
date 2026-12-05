@@ -940,11 +940,13 @@ def apply_group_button_styles() -> None:
             scroll-behavior: smooth;
         }
 
-        #fcc-groups, .results-anchor {
+        /* Clear Streamlit's fixed top bar when a link lands on these. */
+        #fcc-groups, #summary-dashboard {
             scroll-margin-top: 4.5rem;
         }
 
-        .jump-to-data {
+        /* "Go to the data" and "Back to the groups": one pill style for both. */
+        .group-jump-link {
             display: inline-block;
             margin: 0.25rem 0 0.5rem 0;
             padding: 0.55rem 1.3rem;
@@ -957,19 +959,13 @@ def apply_group_button_styles() -> None:
             transition: transform 0.2s ease, box-shadow 0.2s ease;
         }
 
-        .jump-to-data:hover {
+        .group-jump-link:hover {
             transform: translateY(1px);
             box-shadow: var(--fpf-shadow-strong);
         }
 
-        .results-anchor {
-            text-align: right;
-        }
-
         .back-to-groups {
-            font-size: 0.9rem;
-            color: var(--fpf-blue) !important;
-            text-decoration: none !important;
+            text-align: right;
         }
 
         /* Wide screens: each section's blocks scroll inside a box of capped height (about
@@ -1090,7 +1086,7 @@ def apply_group_button_styles() -> None:
                 transform: none;
             }
 
-            .jump-to-data {
+            .group-jump-link {
                 display: block;
                 text-align: center;
                 font-size: 0.95rem;

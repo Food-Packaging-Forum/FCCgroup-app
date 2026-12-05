@@ -40,8 +40,11 @@ SELECTED_GROUP_KEY = "priority_group_selected"
 GROUP_SEARCH_KEY = "priority_group_search"
 GROUP_REASONS_KEY = "priority_group_reasons"
 # In-page link targets for jumping between the groups and the data.
+# Streamlit replaces the id of a heading with one derived from its text, so the
+# groups target is an element of its own and the data target is the id Streamlit
+# gives the results section's "Summary Dashboard" heading.
 GROUPS_ANCHOR_ID = "fcc-groups"
-RESULTS_ANCHOR_ID = "fcc-group-data"
+RESULTS_ANCHOR_ID = "summary-dashboard"
 # Keyed widgets in the results section; their state must not outlive the selected group.
 RESULTS_WIDGET_KEYS = ("groups_multiselect", "logic_operator", "download_scope_selector", RESULTS_TABLE_KEY)
 
@@ -182,7 +185,8 @@ def render_priority_groups_page() -> None:
 
     st.markdown(
         f"""
-        <h2 class="workflow-section-title" id="{GROUPS_ANCHOR_ID}">
+        <div id="{GROUPS_ANCHOR_ID}" class="jump-anchor"></div>
+        <h2 class="workflow-section-title">
             <span class="highlight">Select an FCC Group</span>
         </h2>
         """,
@@ -191,7 +195,7 @@ def render_priority_groups_page() -> None:
     # Right under the title, so users who do not want a group can skip every block at once.
     target = f"{len(group_df):,} chemicals" if selected is None else f"{escape(selected)}, {len(group_df):,}"
     st.markdown(
-        f'<a class="jump-to-data" href="#{RESULTS_ANCHOR_ID}">↓ Go to the data ({target})</a>',
+        f'<a class="group-jump-link" href="#{RESULTS_ANCHOR_ID}">↓ Go to the data ({target})</a>',
         unsafe_allow_html=True,
     )
     st.markdown(
@@ -268,8 +272,7 @@ def render_priority_groups_page() -> None:
         st.caption("No group matches your search and filters.")
 
     st.markdown(
-        f'<div id="{RESULTS_ANCHOR_ID}" class="results-anchor">'
-        f'<a class="back-to-groups" href="#{GROUPS_ANCHOR_ID}">↑ Back to the groups</a></div>',
+        f'<div class="back-to-groups"><a class="group-jump-link" href="#{GROUPS_ANCHOR_ID}">↑ Back to the groups</a></div>',
         unsafe_allow_html=True,
     )
     render_results_section(
