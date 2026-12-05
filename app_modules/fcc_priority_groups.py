@@ -1,7 +1,8 @@
 """FCC priority groups page: browse the FCC universe by priority group."""
 
 import re
-from typing import Dict
+from html import escape
+from typing import Dict, List, Optional
 
 import pandas as pd
 import streamlit as st
@@ -36,13 +37,29 @@ from app_modules.results_section import RESULTS_TABLE_KEY, render_results_sectio
 from app_modules.styles import apply_group_button_styles
 
 SELECTED_GROUP_KEY = "priority_group_selected"
-BUTTONS_PER_ROW = 4
+GROUP_SEARCH_KEY = "priority_group_search"
+GROUP_REASONS_KEY = "priority_group_reasons"
+# In-page link targets for jumping between the groups and the data.
+# Streamlit replaces the id of a heading with one derived from its text, so the
+# groups target is an element of its own and the data target is the id Streamlit
+# gives the results section's "Summary Dashboard" heading.
+GROUPS_ANCHOR_ID = "fcc-groups"
+RESULTS_ANCHOR_ID = "summary-dashboard"
 # Keyed widgets in the results section; their state must not outlive the selected group.
 RESULTS_WIDGET_KEYS = ("groups_multiselect", "logic_operator", "download_scope_selector", RESULTS_TABLE_KEY)
 
 # Important groups that are not priority groups, in fccgroup's order.
 OTHER_IMPORTANT_GROUPS = [g for g in dict.fromkeys(IMPORTANT_GROUPS) if g not in PRIORITY_GROUPS_CONCERN]
 ALL_GROUPS = [*PRIORITY_GROUPS_CONCERN, *OTHER_IMPORTANT_GROUPS]
+
+# Group filter chips: reason for inclusion -> groups included for it.
+REASON_FILTERS = {
+    "🅗 Hazard": frozenset(PRIORITY_GROUPS_CONCERN),
+    "🅔 Exposure": frozenset(EXPOSURE_GROUPS_CONCERN),
+    "🅧 External": frozenset(EXTERNAL_GROUPS_CONCERN),
+}
+# Blocks per line on wide screens; more than two lines means the scroll area overflows.
+BLOCKS_PER_LINE = 4
 
 # Longest first so a name that contains another one (or a comma) wins the match.
 _GROUP_PATTERN = re.compile(
@@ -61,6 +78,22 @@ def _group_icons(group: str) -> str:
         )
         if group in members
     )
+
+
+def _visible_groups(groups: List[str], query: str, reasons: List[str], selected: Optional[str]) -> List[str]:
+    """Groups whose name contains the search text and that have any of the chosen reasons.
+
+    The selected group always stays, so the active choice never disappears from view.
+    """
+    query = query.strip().lower()
+    reason_members = [REASON_FILTERS[reason] for reason in reasons]
+    return [
+        group for group in groups
+        if group == selected or (
+            query in group.lower()
+            and (not reason_members or any(group in members for members in reason_members))
+        )
+    ]
 
 
 def _fcc_status(in_fccdb: bool, in_fccmigex: bool) -> str:
@@ -139,12 +172,30 @@ def _clear_selection() -> None:
 
 def render_priority_groups_page() -> None:
     """Render the group buttons and, for the selected group, the standard results section."""
+    apply_group_button_styles()
+
+    universe_df = load_group_universe()
+    counts = _group_counts(universe_df)
+    selected = st.session_state.get(SELECTED_GROUP_KEY)
+
+    # Without a selection the table lists every chemical of the universe.
+    group_df = universe_df
+    if selected is not None:
+        group_df = universe_df[universe_df["_groups"].map(lambda row_groups: selected in row_groups)]
+
     st.markdown(
-        """
+        f"""
+        <div id="{GROUPS_ANCHOR_ID}" class="jump-anchor"></div>
         <h2 class="workflow-section-title">
             <span class="highlight">Select an FCC Group</span>
         </h2>
         """,
+        unsafe_allow_html=True,
+    )
+    # Right under the title, so users who do not want a group can skip every block at once.
+    target = f"{len(group_df):,} chemicals" if selected is None else f"{escape(selected)}, {len(group_df):,}"
+    st.markdown(
+        f'<a class="group-jump-link" href="#{RESULTS_ANCHOR_ID}">↓ Go to the data ({target})</a>',
         unsafe_allow_html=True,
     )
     st.markdown(
@@ -160,31 +211,70 @@ def render_priority_groups_page() -> None:
         icon="ℹ️",
     )
 
-    apply_group_button_styles()
+    search_col, reason_col = st.columns([3, 2], vertical_alignment="center")
+    with search_col:
+        query = st.text_input(
+            "Search groups",
+            key=GROUP_SEARCH_KEY,
+            placeholder="🔍 Search groups, e.g. phthalate",
+            label_visibility="collapsed",
+        )
+    with reason_col:
+        reasons = st.pills(
+            "Reason for inclusion",
+            options=list(REASON_FILTERS),
+            selection_mode="multi",
+            key=GROUP_REASONS_KEY,
+            label_visibility="collapsed",
+            help="Show only the groups included for any of the chosen reasons:"
+            " high-hazard, high-exposure, or identified by external sources.",
+        )
+    is_filtered = bool(query.strip() or reasons)
 
-    universe_df = load_group_universe()
-    counts = _group_counts(universe_df)
-    selected = st.session_state.get(SELECTED_GROUP_KEY)
+    shown = 0
+    for index, (heading, groups) in enumerate(
+        (("Priority groups", PRIORITY_GROUPS_CONCERN), ("Other important groups", OTHER_IMPORTANT_GROUPS))
+    ):
+        visible = _visible_groups(groups, query, reasons, selected)
+        if not visible:
+            continue
+        shown += len(visible)
+        count_text = f" ({len(visible)} of {len(groups)})" if is_filtered else ""
+        st.markdown(
+            f'<p class="group-buttons-title">{heading}{count_text}</p>'
+            f'<p class="group-swipe-hint">Swipe sideways to see all {len(visible)} groups →</p>',
+            unsafe_allow_html=True,
+        )
+        # Each section in its own box: on wide screens CSS caps its height and lets it
+        # scroll on its own, so both sections and the data stay close together.
+        with st.container(key=f"group_scroll_{index}"):
+            # One flex row per section: CSS wraps it into a grid on wide screens and
+            # turns it into a single sideways-scrolling strip on phones.
+            with st.container(key=f"group_grid_{index}", horizontal=True):
+                for group in visible:
+                    with st.container(key=f"group_card_{group}"):
+                        st.button(
+                            f"{group} ({counts[group]})",
+                            key=f"priority_group_button_{group}",
+                            type="primary" if group == selected else "secondary",
+                            use_container_width=True,
+                            on_click=_select_group,
+                            args=(group,),
+                        )
+                        st.markdown(f'<div class="group-icons">{_group_icons(group)}</div>', unsafe_allow_html=True)
+        if len(visible) > 2 * BLOCKS_PER_LINE:
+            # Shown on wide screens only, where the box scrolls on its own.
+            st.markdown(
+                f'<p class="group-scroll-hint">Scroll inside the box to see all {len(visible)} groups ↓</p>',
+                unsafe_allow_html=True,
+            )
+    if not shown:
+        st.caption("No group matches your search and filters.")
 
-    for heading, groups in (("Priority groups", PRIORITY_GROUPS_CONCERN), ("Other important groups", OTHER_IMPORTANT_GROUPS)):
-        st.markdown(f'<p class="group-buttons-title">{heading}</p>', unsafe_allow_html=True)
-        for start in range(0, len(groups), BUTTONS_PER_ROW):
-            for col, group in zip(st.columns(BUTTONS_PER_ROW), groups[start:start + BUTTONS_PER_ROW]):
-                with col.container(key=f"group_card_{group}"):
-                    st.button(
-                        f"{group} ({counts[group]})",
-                        key=f"priority_group_button_{group}",
-                        type="primary" if group == selected else "secondary",
-                        use_container_width=True,
-                        on_click=_select_group,
-                        args=(group,),
-                    )
-                    st.markdown(f'<div class="group-icons">{_group_icons(group)}</div>', unsafe_allow_html=True)
-
-    # Without a selection the table lists every chemical of the universe.
-    group_df = universe_df
-    if selected is not None:
-        group_df = universe_df[universe_df["_groups"].map(lambda row_groups: selected in row_groups)]
+    st.markdown(
+        f'<div class="back-to-groups"><a class="group-jump-link" href="#{GROUPS_ANCHOR_ID}">↑ Back to the groups</a></div>',
+        unsafe_allow_html=True,
+    )
     render_results_section(
         group_df.drop(columns="_groups").reset_index(drop=True),
         on_clear=_clear_selection,
