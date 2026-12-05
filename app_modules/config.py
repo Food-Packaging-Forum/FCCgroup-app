@@ -21,17 +21,28 @@ FORMULA_COLUMN = "Formula"
 FOOD_CONTACT_CHEMICAL_COLUMN = "is Food Contact Chemical"
 HAZARD_COLUMN = "Hazard"
 TIER_OF_FCCPRIO_COLUMN = "Tier of FCCprio"
-GROUPS_OF_CONCERN_COLUMN = "Priority groups"
+IMPORTANT_GROUPS_COLUMN = "Important groups"
+PRIORITY_GROUPS_COLUMN = "Priority groups"
+# Both group columns share one metric and one filter.
+GROUP_COLUMNS = (IMPORTANT_GROUPS_COLUMN, PRIORITY_GROUPS_COLUMN)
 
 # FCC reference data: the universe workbook and the single lookup table derived from it.
 FCC_UNIVERSE_PATH = "assets/FCCuniverse.xlsx"
 FCC_LOOKUP_PATH = "assets/fcc_lookup.tsv"
+CAS_MAIN_UNIVERSE_COLUMN = "casId main"
+PRIORITY_GROUP_UNIVERSE_COLUMN = "FCC priority group"
+IMPORTANT_GROUP_UNIVERSE_COLUMN = "FCC important group"
 
 IN_FCCDB_COLUMN = "inFCCdb"
 IN_FCCMIGEX_COLUMN = "inFCCmigex"
 CANONICAL_SMILES_COLUMN = "canonical_SMILES"
 
 NOT_AN_FCC_LABEL = "Not an FCC"
+
+# Icons marking why a group is included, and the color each is always rendered in.
+HIGH_HAZARD_ICON = '<span style="color:#DB2752; font-size: 24px">🅗</span>'
+HIGH_EXPOSURE_ICON = '<span style="color:#F4AD20; font-size: 24px">🅔</span>'
+EXTERNAL_SOURCES_ICON = '<span style="color:#91125F; font-size: 24px">🅧</span>'
 
 # Upper bound on rows handed to the grouper; larger inputs are truncated.
 MAX_ANALYSIS_ROWS = 1000
@@ -44,7 +55,8 @@ DISPLAY_RESULT_COLUMNS = [
     FOOD_CONTACT_CHEMICAL_COLUMN,
     TIER_OF_FCCPRIO_COLUMN,
     HAZARD_COLUMN,
-    GROUPS_OF_CONCERN_COLUMN,
+    IMPORTANT_GROUPS_COLUMN,
+    PRIORITY_GROUPS_COLUMN,
 ]
 
 RENAME_DICT = {

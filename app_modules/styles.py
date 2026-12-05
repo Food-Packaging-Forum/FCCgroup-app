@@ -288,6 +288,78 @@ GLOBAL_CSS = """
         margin: 0 0 1.25rem 0;
     }
 
+    /* Selected chemical: structure image and details cards, styled like .metric-card */
+    /* Grid cells share the row height, so both cards are always equally tall. */
+    .structure-panel {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        align-items: stretch;
+        gap: 1rem;
+        margin-bottom: 1rem;
+    }
+
+    @media (max-width: 768px) {
+        .structure-panel {
+            grid-template-columns: 1fr;
+        }
+    }
+
+    .structure-card {
+        background: var(--secondary-background-color);
+        border: 1px solid rgba(128, 128, 128, 0.15);
+        border-radius: 12px;
+        box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
+        box-sizing: border-box;
+    }
+
+    .structure-image-card {
+        padding: 1rem;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+    }
+
+    .structure-image {
+        width: 100%;
+        height: auto;
+        max-width: 420px;
+    }
+
+    .structure-details-card {
+        padding: 1.25rem 1.5rem;
+        display: flex;
+        flex-direction: column;
+        gap: 0.85rem;
+    }
+
+    .structure-details-label {
+        font-size: 0.95rem;
+        font-weight: 700;
+        color: var(--fpf-blue);
+        margin-bottom: 0.15rem;
+    }
+
+    .structure-details-value {
+        font-size: 0.95rem;
+        line-height: 1.45;
+        overflow-wrap: anywhere;
+    }
+
+    .structure-details-smiles {
+        word-break: break-all;
+    }
+
+    .structure-details-chip {
+        display: inline-block;
+        background: var(--fpf-soft-blue);
+        color: var(--fpf-dark-blue);
+        border-radius: 999px;
+        padding: 0.15rem 0.65rem;
+        margin: 0 0.35rem 0.35rem 0;
+        font-size: 0.85rem;
+        font-weight: 600;
+    }
+
     /* Full-width blue footer band — breaks out of the centered container
        using the same 100vw technique as .section-gradient-divider */
     .footer-band {
@@ -578,8 +650,8 @@ def apply_global_styles() -> None:
     components.html(PWA_HEAD, height=0, width=0)
 
 
-def render_page_header(active_page: str = "main") -> tuple[bool, bool]:
-    """Render app title and nav tabs. Returns (go_to_workflow, go_to_analysis)."""
+def render_page_header(active_page: str = "main") -> tuple[bool, bool, bool]:
+    """Render app title and nav tabs. Returns (go_to_workflow, go_to_analysis, go_to_priority)."""
     image_path = Path(__file__).resolve().parents[1] / "static" / "FCCgroup_logo_signet.svg"
     image_src = _svg_as_data_uri(image_path)
 
@@ -589,51 +661,44 @@ def render_page_header(active_page: str = "main") -> tuple[bool, bool]:
     )
 
     st.markdown(
-        '<p class="subtitle">Identify and classify Food Contact Chemicals using FPF\'s integrated databases and structural analysis</p>',
+        '<p class="subtitle">Identify and classify Food Contact Chemicals (FCCs) using FPF\'s integrated databases and structural analysis</p>',
         unsafe_allow_html=True,
     )
 
-    on_workflow = active_page == "workflow"
-    analysis_bg = "#255aa7" if not on_workflow else "transparent"
-    analysis_color = "#ffffff" if not on_workflow else "inherit"
-    analysis_border = "none" if not on_workflow else "1px solid rgba(128,128,128,0.4)"
-    workflow_bg = "#255aa7" if on_workflow else "transparent"
-    workflow_color = "#ffffff" if on_workflow else "inherit"
-    workflow_border = "none" if on_workflow else "1px solid rgba(128,128,128,0.4)"
+    nav_pages = [
+        ("main", "nav_analysis_button", "🔬 Analysis"),
+        ("priority", "nav_priority_button", "🍜 FCC groups"),
+        ("workflow", "nav_workflow_button", "📖 How to use"),
+    ]
 
-    st.markdown(
-        f"""
-        <style>
-        .st-key-nav_analysis_button button {{
-            background: {analysis_bg}; color: {analysis_color}; border: {analysis_border};
+    nav_css = ""
+    for page, key, _ in nav_pages:
+        is_active = active_page == page
+        bg = "#255aa7" if is_active else "transparent"
+        color = "#ffffff" if is_active else "inherit"
+        border = "none" if is_active else "1px solid rgba(128,128,128,0.4)"
+        nav_css += f"""
+        .st-key-{key} button {{
+            background: {bg}; color: {color}; border: {border};
             border-radius: 12px; font-weight: 700; min-height: 2.4rem;
         }}
-        .st-key-nav_analysis_button button:hover {{
-            background: {analysis_bg}; color: {analysis_color}; border: {analysis_border};
+        .st-key-{key} button:hover {{
+            background: {bg}; color: {color}; border: {border};
             transform: scale(1.03); box-shadow: var(--fpf-shadow);
         }}
-        .st-key-nav_workflow_button button {{
-            background: {workflow_bg}; color: {workflow_color}; border: {workflow_border};
-            border-radius: 12px; font-weight: 700; min-width: 148px;
-        }}
-        .st-key-nav_workflow_button button:hover {{
-            background: {workflow_bg}; color: {workflow_color}; border: {workflow_border};
-            transform: scale(1.03); box-shadow: var(--fpf-shadow);
-        }}
-        </style>
-        """,
-        unsafe_allow_html=True,
-    )
+        """
 
-    _, center_col, _ = st.columns([1, 2, 1])
+    st.markdown(f"<style>{nav_css}</style>", unsafe_allow_html=True)
+
+    _, center_col, _ = st.columns([1, 3, 1])
     with center_col:
-        col_a, col_w = st.columns(2)
-        with col_a:
-            go_to_analysis = st.button("🔬 Analysis", key="nav_analysis_button", use_container_width=True)
-        with col_w:
-            go_to_workflow = st.button("📖 How to use", key="nav_workflow_button", use_container_width=True)
+        clicks = [
+            nav_col.button(label, key=key, use_container_width=True)
+            for nav_col, (_, key, label) in zip(st.columns(len(nav_pages)), nav_pages)
+        ]
 
-    return go_to_workflow, go_to_analysis
+    go_to_analysis, go_to_priority, go_to_workflow = clicks
+    return go_to_workflow, go_to_analysis, go_to_priority
 
 
 _ISSUES_BASE_URL = "https://github.com/Food-Packaging-Forum/FCCgroup-app/issues/new"
@@ -781,6 +846,267 @@ def apply_mode_button_styles(is_manual_mode: bool) -> None:
             box-shadow: var(--fpf-shadow-strong);
             transform: scale(1.03);
         }}
+        </style>
+        """,
+        unsafe_allow_html=True,
+    )
+
+
+def apply_group_button_styles() -> None:
+    """Style the group selector buttons like the input mode buttons (blue when active)."""
+    st.markdown(
+        """
+        <style>
+        /* The icons line sits over the bottom of its button, centered. */
+        [class*="st-key-group_card_"] {
+            gap: 0;
+            /* Icon size; the button's bottom padding is derived from it, so the icons
+               always fit under a three-line name instead of running into it. */
+            --icons-size: 1.25rem;
+        }
+
+        /* Zero-height row shifted up over the button's bottom padding (icons end 0.3rem
+           above the button's bottom edge); transform, unlike a negative margin, leaves
+           the card's height untouched. */
+        [class*="st-key-group_card_"] [data-testid="stElementContainer"]:has(.group-icons) {
+            height: 0;
+            transform: translateY(calc(-0.3rem - var(--icons-size)));
+            overflow: visible;
+            pointer-events: none;
+            position: relative;
+            z-index: 1;
+        }
+
+        .group-icons {
+            text-align: center;
+            line-height: 1;
+            letter-spacing: 0.15rem;
+        }
+
+        .group-icons span {
+            font-size: var(--icons-size) !important;
+        }
+
+        /* One fixed height for every group button: room for three label lines
+           (0.6rem + 3 x 1.35rem) plus the icons row, so long names that wrap do not
+           change the size or reach the icons. */
+        [class*="st-key-priority_group_button_"] button {
+            height: 6.4rem;
+            min-height: 6.4rem;
+            border-radius: 16px;
+            padding: 0.6rem 1rem calc(var(--icons-size) + 0.5rem) 1rem;
+            background: transparent;
+            color: inherit;
+            border: 1px solid rgba(128, 128, 128, 0.4);
+            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
+        }
+
+        [class*="st-key-priority_group_button_"] button p {
+            display: -webkit-box;
+            -webkit-line-clamp: 3;
+            -webkit-box-orient: vertical;
+            overflow: hidden;
+            line-height: 1.35;
+            font-size: 1rem;
+            font-weight: 600;
+            text-align: center;
+        }
+
+        [class*="st-key-priority_group_button_"] button[data-testid="stBaseButton-primary"] {
+            background: #255aa7;
+            color: #ffffff;
+            border: none;
+            box-shadow: 0 6px 16px rgba(37, 90, 167, 0.28);
+        }
+
+        [class*="st-key-priority_group_button_"] button:hover {
+            box-shadow: var(--fpf-shadow-strong);
+            transform: scale(1.03);
+        }
+
+        [class*="st-key-priority_group_button_"] button[data-testid="stBaseButton-secondary"]:hover {
+            background: transparent;
+            color: inherit;
+            border: 1px solid rgba(128, 128, 128, 0.4);
+        }
+
+        [class*="st-key-priority_group_button_"] button[data-testid="stBaseButton-primary"]:hover {
+            background: #255aa7;
+            color: #ffffff;
+        }
+
+        /* Jumping between the groups and the data. */
+        [data-testid="stMain"], [data-testid="stAppViewContainer"] {
+            scroll-behavior: smooth;
+        }
+
+        /* Clear Streamlit's fixed top bar when a link lands on these. */
+        #fcc-groups, #summary-dashboard {
+            scroll-margin-top: 4.5rem;
+        }
+
+        /* "Go to the data" and "Back to the groups": one pill style for both. */
+        .group-jump-link {
+            display: inline-block;
+            margin: 0.25rem 0 0.5rem 0;
+            padding: 0.55rem 1.3rem;
+            border-radius: 999px;
+            background: #255aa7;
+            color: #ffffff !important;
+            font-weight: 600;
+            text-decoration: none !important;
+            box-shadow: 0 6px 16px rgba(37, 90, 167, 0.28);
+            transition: transform 0.2s ease, box-shadow 0.2s ease;
+        }
+
+        .group-jump-link:hover {
+            transform: translateY(1px);
+            box-shadow: var(--fpf-shadow-strong);
+        }
+
+        .back-to-groups {
+            text-align: right;
+        }
+
+        /* Wide screens: each section's blocks scroll inside a box of capped height (about
+           two and a half rows), so both sections and the data are close together.
+           The global styles force overflow: visible on every stVerticalBlock, so this
+           selector names the element type too, to outrank that rule. The fade hints at
+           more below; the bottom padding is as tall as the fade, so at the end of the
+           list the last blocks are fully visible. */
+        div[data-testid="stVerticalBlock"][class*="st-key-group_scroll_"] {
+            max-height: min(18rem, 45vh);
+            overflow-y: auto !important;
+            overflow-x: hidden !important;
+            overscroll-behavior: contain;
+            padding: 0.3rem 0.6rem 2rem 0.4rem;
+            -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 2rem), transparent);
+            mask-image: linear-gradient(to bottom, #000 calc(100% - 2rem), transparent);
+            scrollbar-width: thin;
+        }
+
+        .group-scroll-hint {
+            margin: 0;
+            text-align: center;
+            font-size: 0.8rem;
+            opacity: 0.7;
+        }
+
+        /* Reason chips: the letter icon in the same color as on the blocks. */
+        .st-key-priority_group_reasons button p::first-letter {
+            font-size: 1.3em;
+        }
+
+        .st-key-priority_group_reasons button:nth-child(1) p::first-letter { color: #DB2752; }
+        .st-key-priority_group_reasons button:nth-child(2) p::first-letter { color: #F4AD20; }
+        .st-key-priority_group_reasons button:nth-child(3) p::first-letter { color: #91125F; }
+
+        /* Group blocks: one flex row per section, wrapped into four per line. */
+        [class*="st-key-group_grid_"] {
+            flex-wrap: wrap !important;
+            gap: 1rem !important;
+        }
+
+        [class*="st-key-group_grid_"] > * {
+            flex: 0 0 calc((100% - 3rem) / 4) !important;
+            width: auto !important;
+            min-width: 0 !important;
+            max-width: none !important;
+        }
+
+        .group-swipe-hint {
+            display: none;
+        }
+
+        /* Small laptops and tablets: three per line, shorter blocks. */
+        @media (max-width: 1024px) {
+            [class*="st-key-group_grid_"] > * {
+                flex-basis: calc((100% - 2rem) / 3) !important;
+            }
+
+            /* 0.6rem + 3 lines x 0.9rem x 1.35 + icons padding */
+            [class*="st-key-priority_group_button_"] button {
+                height: 6rem;
+                min-height: 6rem;
+            }
+
+            [class*="st-key-priority_group_button_"] button p {
+                font-size: 0.9rem;
+            }
+        }
+
+        /* Phones: each section is a single strip swiped sideways, two compact blocks in view. */
+        @media (max-width: 640px) {
+            /* The strips are short already: no inner vertical scrolling on phones. */
+            div[data-testid="stVerticalBlock"][class*="st-key-group_scroll_"] {
+                max-height: none;
+                overflow: visible !important;
+                padding: 0;
+                -webkit-mask-image: none;
+                mask-image: none;
+            }
+
+            .group-scroll-hint {
+                display: none;
+            }
+
+            [class*="st-key-group_grid_"] {
+                flex-wrap: nowrap !important;
+                overflow-x: auto !important;
+                overflow-y: hidden !important;
+                scroll-snap-type: x mandatory;
+                -webkit-overflow-scrolling: touch;
+                gap: 0.75rem !important;
+                padding: 0.3rem 0.2rem 0.8rem 0.2rem;
+            }
+
+            [class*="st-key-group_grid_"] > * {
+                flex: 0 0 44% !important;
+                scroll-snap-align: start;
+            }
+
+            [class*="st-key-group_card_"] {
+                --icons-size: 1.1rem;
+            }
+
+            /* 0.4rem + 3 lines x 0.85rem x 1.25 + icons padding */
+            [class*="st-key-priority_group_button_"] button {
+                height: 5.5rem;
+                min-height: 5.5rem;
+                padding: 0.4rem 0.6rem calc(var(--icons-size) + 0.7rem) 0.6rem;
+            }
+
+            [class*="st-key-priority_group_button_"] button p {
+                font-size: 0.85rem;
+                line-height: 1.25;
+            }
+
+            /* Scaling on hover would be clipped by the strip. */
+            [class*="st-key-priority_group_button_"] button:hover {
+                transform: none;
+            }
+
+            .group-jump-link {
+                display: block;
+                text-align: center;
+                font-size: 0.95rem;
+            }
+
+            .group-swipe-hint {
+                display: block;
+                margin: 0;
+                font-size: 0.8rem;
+                opacity: 0.7;
+            }
+        }
+
+        .group-buttons-title {
+            font-size: 1.25rem;
+            font-weight: 700;
+            font-family: 'Poppins', 'Segoe UI', sans-serif;
+            color: var(--fpf-blue);
+            margin: 1.5rem 0 0.5rem 0;
+        }
         </style>
         """,
         unsafe_allow_html=True,
