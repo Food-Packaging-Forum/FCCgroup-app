@@ -227,23 +227,23 @@ def render_priority_groups_page() -> None:
         )
     is_filtered = bool(query.strip() or reasons)
 
-    # On wide screens CSS caps this area's height and lets it scroll on its own,
-    # so the data starts right after it; phones get one swipeable strip per section instead.
-    with st.container(key="group_scroll_area"):
-        shown = 0
-        for index, (heading, groups) in enumerate(
-            (("Priority groups", PRIORITY_GROUPS_CONCERN), ("Other important groups", OTHER_IMPORTANT_GROUPS))
-        ):
-            visible = _visible_groups(groups, query, reasons, selected)
-            if not visible:
-                continue
-            shown += len(visible)
-            count_text = f" ({len(visible)} of {len(groups)})" if is_filtered else ""
-            st.markdown(
-                f'<p class="group-buttons-title">{heading}{count_text}</p>'
-                f'<p class="group-swipe-hint">Swipe sideways to see all {len(visible)} groups →</p>',
-                unsafe_allow_html=True,
-            )
+    shown = 0
+    for index, (heading, groups) in enumerate(
+        (("Priority groups", PRIORITY_GROUPS_CONCERN), ("Other important groups", OTHER_IMPORTANT_GROUPS))
+    ):
+        visible = _visible_groups(groups, query, reasons, selected)
+        if not visible:
+            continue
+        shown += len(visible)
+        count_text = f" ({len(visible)} of {len(groups)})" if is_filtered else ""
+        st.markdown(
+            f'<p class="group-buttons-title">{heading}{count_text}</p>'
+            f'<p class="group-swipe-hint">Swipe sideways to see all {len(visible)} groups →</p>',
+            unsafe_allow_html=True,
+        )
+        # Each section in its own box: on wide screens CSS caps its height and lets it
+        # scroll on its own, so both sections and the data stay close together.
+        with st.container(key=f"group_scroll_{index}"):
             # One flex row per section: CSS wraps it into a grid on wide screens and
             # turns it into a single sideways-scrolling strip on phones.
             with st.container(key=f"group_grid_{index}", horizontal=True):
@@ -258,14 +258,14 @@ def render_priority_groups_page() -> None:
                             args=(group,),
                         )
                         st.markdown(f'<div class="group-icons">{_group_icons(group)}</div>', unsafe_allow_html=True)
-        if not shown:
-            st.caption("No group matches your search and filters.")
-    if shown > 2 * BLOCKS_PER_LINE:
-        # Shown on wide screens only, where the area scrolls on its own.
-        st.markdown(
-            f'<p class="group-scroll-hint">Scroll inside the list to see all {shown} groups ↓</p>',
-            unsafe_allow_html=True,
-        )
+        if len(visible) > 2 * BLOCKS_PER_LINE:
+            # Shown on wide screens only, where the box scrolls on its own.
+            st.markdown(
+                f'<p class="group-scroll-hint">Scroll inside the box to see all {len(visible)} groups ↓</p>',
+                unsafe_allow_html=True,
+            )
+    if not shown:
+        st.caption("No group matches your search and filters.")
 
     st.markdown(
         f'<div id="{RESULTS_ANCHOR_ID}" class="results-anchor">'

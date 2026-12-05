@@ -860,13 +860,17 @@ def apply_group_button_styles() -> None:
         /* The icons line sits over the bottom of its button, centered. */
         [class*="st-key-group_card_"] {
             gap: 0;
+            /* Icon size; the button's bottom padding is derived from it, so the icons
+               always fit under a three-line name instead of running into it. */
+            --icons-size: 1.25rem;
         }
 
-        /* Zero-height row shifted up over the button's bottom padding; transform
-           (unlike a negative margin) leaves the card's height untouched. */
+        /* Zero-height row shifted up over the button's bottom padding (icons end 0.3rem
+           above the button's bottom edge); transform, unlike a negative margin, leaves
+           the card's height untouched. */
         [class*="st-key-group_card_"] [data-testid="stElementContainer"]:has(.group-icons) {
             height: 0;
-            transform: translateY(-2.2rem);
+            transform: translateY(calc(-0.3rem - var(--icons-size)));
             overflow: visible;
             pointer-events: none;
             position: relative;
@@ -879,13 +883,18 @@ def apply_group_button_styles() -> None:
             letter-spacing: 0.15rem;
         }
 
+        .group-icons span {
+            font-size: var(--icons-size) !important;
+        }
+
         /* One fixed height for every group button: room for three label lines
-           plus the icons row, so long names that wrap do not change the size. */
+           (0.6rem + 3 x 1.35rem) plus the icons row, so long names that wrap do not
+           change the size or reach the icons. */
         [class*="st-key-priority_group_button_"] button {
-            height: 6.2rem;
-            min-height: 6.2rem;
+            height: 6.4rem;
+            min-height: 6.4rem;
             border-radius: 16px;
-            padding: 0.6rem 1rem 1.4rem 1rem;
+            padding: 0.6rem 1rem calc(var(--icons-size) + 0.5rem) 1rem;
             background: transparent;
             color: inherit;
             border: 1px solid rgba(128, 128, 128, 0.4);
@@ -963,22 +972,21 @@ def apply_group_button_styles() -> None:
             text-decoration: none !important;
         }
 
-        /* Wide screens: the groups scroll inside an area of capped height, so the data
-           follows right after. The fade hints at more below; the bottom padding is as tall
-           as the fade, so at the end of the list the last blocks are fully visible. */
-        .st-key-group_scroll_area {
-            max-height: min(30rem, 60vh);
-            overflow-y: auto;
-            overflow-x: hidden;
+        /* Wide screens: each section's blocks scroll inside a box of capped height (about
+           two and a half rows), so both sections and the data are close together.
+           The global styles force overflow: visible on every stVerticalBlock, so this
+           selector names the element type too, to outrank that rule. The fade hints at
+           more below; the bottom padding is as tall as the fade, so at the end of the
+           list the last blocks are fully visible. */
+        div[data-testid="stVerticalBlock"][class*="st-key-group_scroll_"] {
+            max-height: min(18rem, 45vh);
+            overflow-y: auto !important;
+            overflow-x: hidden !important;
             overscroll-behavior: contain;
-            padding: 0.2rem 0.6rem 2.5rem 0.4rem;
-            -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 2.5rem), transparent);
-            mask-image: linear-gradient(to bottom, #000 calc(100% - 2.5rem), transparent);
+            padding: 0.3rem 0.6rem 2rem 0.4rem;
+            -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 2rem), transparent);
+            mask-image: linear-gradient(to bottom, #000 calc(100% - 2rem), transparent);
             scrollbar-width: thin;
-        }
-
-        .st-key-group_scroll_area .group-buttons-title {
-            margin-top: 0.75rem;
         }
 
         .group-scroll-hint {
@@ -1020,22 +1028,23 @@ def apply_group_button_styles() -> None:
                 flex-basis: calc((100% - 2rem) / 3) !important;
             }
 
+            /* 0.6rem + 3 lines x 0.9rem x 1.35 + icons padding */
             [class*="st-key-priority_group_button_"] button {
-                height: 5.4rem;
-                min-height: 5.4rem;
+                height: 6rem;
+                min-height: 6rem;
             }
 
             [class*="st-key-priority_group_button_"] button p {
-                font-size: 0.95rem;
+                font-size: 0.9rem;
             }
         }
 
         /* Phones: each section is a single strip swiped sideways, two compact blocks in view. */
         @media (max-width: 640px) {
             /* The strips are short already: no inner vertical scrolling on phones. */
-            .st-key-group_scroll_area {
+            div[data-testid="stVerticalBlock"][class*="st-key-group_scroll_"] {
                 max-height: none;
-                overflow: visible;
+                overflow: visible !important;
                 padding: 0;
                 -webkit-mask-image: none;
                 mask-image: none;
@@ -1047,8 +1056,8 @@ def apply_group_button_styles() -> None:
 
             [class*="st-key-group_grid_"] {
                 flex-wrap: nowrap !important;
-                overflow-x: auto;
-                overflow-y: hidden;
+                overflow-x: auto !important;
+                overflow-y: hidden !important;
                 scroll-snap-type: x mandatory;
                 -webkit-overflow-scrolling: touch;
                 gap: 0.75rem !important;
@@ -1060,10 +1069,15 @@ def apply_group_button_styles() -> None:
                 scroll-snap-align: start;
             }
 
+            [class*="st-key-group_card_"] {
+                --icons-size: 1.1rem;
+            }
+
+            /* 0.4rem + 3 lines x 0.85rem x 1.25 + icons padding */
             [class*="st-key-priority_group_button_"] button {
-                height: 4.8rem;
-                min-height: 4.8rem;
-                padding: 0.4rem 0.6rem 1.3rem 0.6rem;
+                height: 5.5rem;
+                min-height: 5.5rem;
+                padding: 0.4rem 0.6rem calc(var(--icons-size) + 0.7rem) 0.6rem;
             }
 
             [class*="st-key-priority_group_button_"] button p {
@@ -1074,14 +1088,6 @@ def apply_group_button_styles() -> None:
             /* Scaling on hover would be clipped by the strip. */
             [class*="st-key-priority_group_button_"] button:hover {
                 transform: none;
-            }
-
-            [class*="st-key-group_card_"] [data-testid="stElementContainer"]:has(.group-icons) {
-                transform: translateY(-1.8rem);
-            }
-
-            .group-icons span {
-                font-size: 18px !important;
             }
 
             .jump-to-data {
