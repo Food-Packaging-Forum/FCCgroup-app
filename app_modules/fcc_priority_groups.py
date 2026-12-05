@@ -2,7 +2,7 @@
 
 import re
 from html import escape
-from typing import Dict
+from typing import Dict, List, Optional
 
 import pandas as pd
 import streamlit as st
@@ -37,6 +37,8 @@ from app_modules.results_section import RESULTS_TABLE_KEY, render_results_sectio
 from app_modules.styles import apply_group_button_styles
 
 SELECTED_GROUP_KEY = "priority_group_selected"
+GROUP_SEARCH_KEY = "priority_group_search"
+GROUP_REASONS_KEY = "priority_group_reasons"
 # In-page link targets for jumping between the groups and the data.
 GROUPS_ANCHOR_ID = "fcc-groups"
 RESULTS_ANCHOR_ID = "fcc-group-data"
@@ -46,6 +48,15 @@ RESULTS_WIDGET_KEYS = ("groups_multiselect", "logic_operator", "download_scope_s
 # Important groups that are not priority groups, in fccgroup's order.
 OTHER_IMPORTANT_GROUPS = [g for g in dict.fromkeys(IMPORTANT_GROUPS) if g not in PRIORITY_GROUPS_CONCERN]
 ALL_GROUPS = [*PRIORITY_GROUPS_CONCERN, *OTHER_IMPORTANT_GROUPS]
+
+# Group filter chips: reason for inclusion -> groups included for it.
+REASON_FILTERS = {
+    "🅗 Hazard": frozenset(PRIORITY_GROUPS_CONCERN),
+    "🅔 Exposure": frozenset(EXPOSURE_GROUPS_CONCERN),
+    "🅧 External": frozenset(EXTERNAL_GROUPS_CONCERN),
+}
+# Blocks per line on wide screens; more than two lines means the scroll area overflows.
+BLOCKS_PER_LINE = 4
 
 # Longest first so a name that contains another one (or a comma) wins the match.
 _GROUP_PATTERN = re.compile(
@@ -64,6 +75,22 @@ def _group_icons(group: str) -> str:
         )
         if group in members
     )
+
+
+def _visible_groups(groups: List[str], query: str, reasons: List[str], selected: Optional[str]) -> List[str]:
+    """Groups whose name contains the search text and that have any of the chosen reasons.
+
+    The selected group always stays, so the active choice never disappears from view.
+    """
+    query = query.strip().lower()
+    reason_members = [REASON_FILTERS[reason] for reason in reasons]
+    return [
+        group for group in groups
+        if group == selected or (
+            query in group.lower()
+            and (not reason_members or any(group in members for members in reason_members))
+        )
+    ]
 
 
 def _fcc_status(in_fccdb: bool, in_fccmigex: bool) -> str:
@@ -180,28 +207,65 @@ def render_priority_groups_page() -> None:
         icon="ℹ️",
     )
 
-    for index, (heading, groups) in enumerate(
-        (("Priority groups", PRIORITY_GROUPS_CONCERN), ("Other important groups", OTHER_IMPORTANT_GROUPS))
-    ):
+    search_col, reason_col = st.columns([3, 2], vertical_alignment="center")
+    with search_col:
+        query = st.text_input(
+            "Search groups",
+            key=GROUP_SEARCH_KEY,
+            placeholder="🔍 Search groups, e.g. phthalate",
+            label_visibility="collapsed",
+        )
+    with reason_col:
+        reasons = st.pills(
+            "Reason for inclusion",
+            options=list(REASON_FILTERS),
+            selection_mode="multi",
+            key=GROUP_REASONS_KEY,
+            label_visibility="collapsed",
+            help="Show only the groups included for any of the chosen reasons:"
+            " high-hazard, high-exposure, or identified by external sources.",
+        )
+    is_filtered = bool(query.strip() or reasons)
+
+    # On wide screens CSS caps this area's height and lets it scroll on its own,
+    # so the data starts right after it; phones get one swipeable strip per section instead.
+    with st.container(key="group_scroll_area"):
+        shown = 0
+        for index, (heading, groups) in enumerate(
+            (("Priority groups", PRIORITY_GROUPS_CONCERN), ("Other important groups", OTHER_IMPORTANT_GROUPS))
+        ):
+            visible = _visible_groups(groups, query, reasons, selected)
+            if not visible:
+                continue
+            shown += len(visible)
+            count_text = f" ({len(visible)} of {len(groups)})" if is_filtered else ""
+            st.markdown(
+                f'<p class="group-buttons-title">{heading}{count_text}</p>'
+                f'<p class="group-swipe-hint">Swipe sideways to see all {len(visible)} groups →</p>',
+                unsafe_allow_html=True,
+            )
+            # One flex row per section: CSS wraps it into a grid on wide screens and
+            # turns it into a single sideways-scrolling strip on phones.
+            with st.container(key=f"group_grid_{index}", horizontal=True):
+                for group in visible:
+                    with st.container(key=f"group_card_{group}"):
+                        st.button(
+                            f"{group} ({counts[group]})",
+                            key=f"priority_group_button_{group}",
+                            type="primary" if group == selected else "secondary",
+                            use_container_width=True,
+                            on_click=_select_group,
+                            args=(group,),
+                        )
+                        st.markdown(f'<div class="group-icons">{_group_icons(group)}</div>', unsafe_allow_html=True)
+        if not shown:
+            st.caption("No group matches your search and filters.")
+    if shown > 2 * BLOCKS_PER_LINE:
+        # Shown on wide screens only, where the area scrolls on its own.
         st.markdown(
-            f'<p class="group-buttons-title">{heading}</p>'
-            f'<p class="group-swipe-hint">Swipe sideways to see all {len(groups)} groups →</p>',
+            f'<p class="group-scroll-hint">Scroll inside the list to see all {shown} groups ↓</p>',
             unsafe_allow_html=True,
         )
-        # One flex row per section: CSS wraps it into a grid on wide screens and
-        # turns it into a single sideways-scrolling strip on phones.
-        with st.container(key=f"group_grid_{index}", horizontal=True):
-            for group in groups:
-                with st.container(key=f"group_card_{group}"):
-                    st.button(
-                        f"{group} ({counts[group]})",
-                        key=f"priority_group_button_{group}",
-                        type="primary" if group == selected else "secondary",
-                        use_container_width=True,
-                        on_click=_select_group,
-                        args=(group,),
-                    )
-                    st.markdown(f'<div class="group-icons">{_group_icons(group)}</div>', unsafe_allow_html=True)
 
     st.markdown(
         f'<div id="{RESULTS_ANCHOR_ID}" class="results-anchor">'

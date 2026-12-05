@@ -963,6 +963,40 @@ def apply_group_button_styles() -> None:
             text-decoration: none !important;
         }
 
+        /* Wide screens: the groups scroll inside an area of capped height, so the data
+           follows right after. The fade hints at more below; the bottom padding is as tall
+           as the fade, so at the end of the list the last blocks are fully visible. */
+        .st-key-group_scroll_area {
+            max-height: min(30rem, 60vh);
+            overflow-y: auto;
+            overflow-x: hidden;
+            overscroll-behavior: contain;
+            padding: 0.2rem 0.6rem 2.5rem 0.4rem;
+            -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 2.5rem), transparent);
+            mask-image: linear-gradient(to bottom, #000 calc(100% - 2.5rem), transparent);
+            scrollbar-width: thin;
+        }
+
+        .st-key-group_scroll_area .group-buttons-title {
+            margin-top: 0.75rem;
+        }
+
+        .group-scroll-hint {
+            margin: 0;
+            text-align: center;
+            font-size: 0.8rem;
+            opacity: 0.7;
+        }
+
+        /* Reason chips: the letter icon in the same color as on the blocks. */
+        .st-key-priority_group_reasons button p::first-letter {
+            font-size: 1.3em;
+        }
+
+        .st-key-priority_group_reasons button:nth-child(1) p::first-letter { color: #DB2752; }
+        .st-key-priority_group_reasons button:nth-child(2) p::first-letter { color: #F4AD20; }
+        .st-key-priority_group_reasons button:nth-child(3) p::first-letter { color: #91125F; }
+
         /* Group blocks: one flex row per section, wrapped into four per line. */
         [class*="st-key-group_grid_"] {
             flex-wrap: wrap !important;
@@ -998,6 +1032,19 @@ def apply_group_button_styles() -> None:
 
         /* Phones: each section is a single strip swiped sideways, two compact blocks in view. */
         @media (max-width: 640px) {
+            /* The strips are short already: no inner vertical scrolling on phones. */
+            .st-key-group_scroll_area {
+                max-height: none;
+                overflow: visible;
+                padding: 0;
+                -webkit-mask-image: none;
+                mask-image: none;
+            }
+
+            .group-scroll-hint {
+                display: none;
+            }
+
             [class*="st-key-group_grid_"] {
                 flex-wrap: nowrap !important;
                 overflow-x: auto;
