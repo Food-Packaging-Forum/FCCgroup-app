@@ -1,6 +1,7 @@
 """FCC priority groups page: browse the FCC universe by priority group."""
 
 import re
+from html import escape
 from typing import Dict
 
 import pandas as pd
@@ -36,7 +37,9 @@ from app_modules.results_section import RESULTS_TABLE_KEY, render_results_sectio
 from app_modules.styles import apply_group_button_styles
 
 SELECTED_GROUP_KEY = "priority_group_selected"
-BUTTONS_PER_ROW = 4
+# In-page link targets for jumping between the groups and the data.
+GROUPS_ANCHOR_ID = "fcc-groups"
+RESULTS_ANCHOR_ID = "fcc-group-data"
 # Keyed widgets in the results section; their state must not outlive the selected group.
 RESULTS_WIDGET_KEYS = ("groups_multiselect", "logic_operator", "download_scope_selector", RESULTS_TABLE_KEY)
 
@@ -139,12 +142,29 @@ def _clear_selection() -> None:
 
 def render_priority_groups_page() -> None:
     """Render the group buttons and, for the selected group, the standard results section."""
+    apply_group_button_styles()
+
+    universe_df = load_group_universe()
+    counts = _group_counts(universe_df)
+    selected = st.session_state.get(SELECTED_GROUP_KEY)
+
+    # Without a selection the table lists every chemical of the universe.
+    group_df = universe_df
+    if selected is not None:
+        group_df = universe_df[universe_df["_groups"].map(lambda row_groups: selected in row_groups)]
+
     st.markdown(
-        """
-        <h2 class="workflow-section-title">
+        f"""
+        <h2 class="workflow-section-title" id="{GROUPS_ANCHOR_ID}">
             <span class="highlight">Select an FCC Group</span>
         </h2>
         """,
+        unsafe_allow_html=True,
+    )
+    # Right under the title, so users who do not want a group can skip every block at once.
+    target = f"{len(group_df):,} chemicals" if selected is None else f"{escape(selected)}, {len(group_df):,}"
+    st.markdown(
+        f'<a class="jump-to-data" href="#{RESULTS_ANCHOR_ID}">↓ Go to the data ({target})</a>',
         unsafe_allow_html=True,
     )
     st.markdown(
@@ -160,17 +180,19 @@ def render_priority_groups_page() -> None:
         icon="ℹ️",
     )
 
-    apply_group_button_styles()
-
-    universe_df = load_group_universe()
-    counts = _group_counts(universe_df)
-    selected = st.session_state.get(SELECTED_GROUP_KEY)
-
-    for heading, groups in (("Priority groups", PRIORITY_GROUPS_CONCERN), ("Other important groups", OTHER_IMPORTANT_GROUPS)):
-        st.markdown(f'<p class="group-buttons-title">{heading}</p>', unsafe_allow_html=True)
-        for start in range(0, len(groups), BUTTONS_PER_ROW):
-            for col, group in zip(st.columns(BUTTONS_PER_ROW), groups[start:start + BUTTONS_PER_ROW]):
-                with col.container(key=f"group_card_{group}"):
+    for index, (heading, groups) in enumerate(
+        (("Priority groups", PRIORITY_GROUPS_CONCERN), ("Other important groups", OTHER_IMPORTANT_GROUPS))
+    ):
+        st.markdown(
+            f'<p class="group-buttons-title">{heading}</p>'
+            f'<p class="group-swipe-hint">Swipe sideways to see all {len(groups)} groups →</p>',
+            unsafe_allow_html=True,
+        )
+        # One flex row per section: CSS wraps it into a grid on wide screens and
+        # turns it into a single sideways-scrolling strip on phones.
+        with st.container(key=f"group_grid_{index}", horizontal=True):
+            for group in groups:
+                with st.container(key=f"group_card_{group}"):
                     st.button(
                         f"{group} ({counts[group]})",
                         key=f"priority_group_button_{group}",
@@ -181,10 +203,11 @@ def render_priority_groups_page() -> None:
                     )
                     st.markdown(f'<div class="group-icons">{_group_icons(group)}</div>', unsafe_allow_html=True)
 
-    # Without a selection the table lists every chemical of the universe.
-    group_df = universe_df
-    if selected is not None:
-        group_df = universe_df[universe_df["_groups"].map(lambda row_groups: selected in row_groups)]
+    st.markdown(
+        f'<div id="{RESULTS_ANCHOR_ID}" class="results-anchor">'
+        f'<a class="back-to-groups" href="#{GROUPS_ANCHOR_ID}">↑ Back to the groups</a></div>',
+        unsafe_allow_html=True,
+    )
     render_results_section(
         group_df.drop(columns="_groups").reset_index(drop=True),
         on_clear=_clear_selection,

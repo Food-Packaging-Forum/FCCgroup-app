@@ -926,6 +926,131 @@ def apply_group_button_styles() -> None:
             color: #ffffff;
         }
 
+        /* Jumping between the groups and the data. */
+        [data-testid="stMain"], [data-testid="stAppViewContainer"] {
+            scroll-behavior: smooth;
+        }
+
+        #fcc-groups, .results-anchor {
+            scroll-margin-top: 4.5rem;
+        }
+
+        .jump-to-data {
+            display: inline-block;
+            margin: 0.25rem 0 0.5rem 0;
+            padding: 0.55rem 1.3rem;
+            border-radius: 999px;
+            background: #255aa7;
+            color: #ffffff !important;
+            font-weight: 600;
+            text-decoration: none !important;
+            box-shadow: 0 6px 16px rgba(37, 90, 167, 0.28);
+            transition: transform 0.2s ease, box-shadow 0.2s ease;
+        }
+
+        .jump-to-data:hover {
+            transform: translateY(1px);
+            box-shadow: var(--fpf-shadow-strong);
+        }
+
+        .results-anchor {
+            text-align: right;
+        }
+
+        .back-to-groups {
+            font-size: 0.9rem;
+            color: var(--fpf-blue) !important;
+            text-decoration: none !important;
+        }
+
+        /* Group blocks: one flex row per section, wrapped into four per line. */
+        [class*="st-key-group_grid_"] {
+            flex-wrap: wrap !important;
+            gap: 1rem !important;
+        }
+
+        [class*="st-key-group_grid_"] > * {
+            flex: 0 0 calc((100% - 3rem) / 4) !important;
+            width: auto !important;
+            min-width: 0 !important;
+            max-width: none !important;
+        }
+
+        .group-swipe-hint {
+            display: none;
+        }
+
+        /* Small laptops and tablets: three per line, shorter blocks. */
+        @media (max-width: 1024px) {
+            [class*="st-key-group_grid_"] > * {
+                flex-basis: calc((100% - 2rem) / 3) !important;
+            }
+
+            [class*="st-key-priority_group_button_"] button {
+                height: 5.4rem;
+                min-height: 5.4rem;
+            }
+
+            [class*="st-key-priority_group_button_"] button p {
+                font-size: 0.95rem;
+            }
+        }
+
+        /* Phones: each section is a single strip swiped sideways, two compact blocks in view. */
+        @media (max-width: 640px) {
+            [class*="st-key-group_grid_"] {
+                flex-wrap: nowrap !important;
+                overflow-x: auto;
+                overflow-y: hidden;
+                scroll-snap-type: x mandatory;
+                -webkit-overflow-scrolling: touch;
+                gap: 0.75rem !important;
+                padding: 0.3rem 0.2rem 0.8rem 0.2rem;
+            }
+
+            [class*="st-key-group_grid_"] > * {
+                flex: 0 0 44% !important;
+                scroll-snap-align: start;
+            }
+
+            [class*="st-key-priority_group_button_"] button {
+                height: 4.8rem;
+                min-height: 4.8rem;
+                padding: 0.4rem 0.6rem 1.3rem 0.6rem;
+            }
+
+            [class*="st-key-priority_group_button_"] button p {
+                font-size: 0.85rem;
+                line-height: 1.25;
+            }
+
+            /* Scaling on hover would be clipped by the strip. */
+            [class*="st-key-priority_group_button_"] button:hover {
+                transform: none;
+            }
+
+            [class*="st-key-group_card_"] [data-testid="stElementContainer"]:has(.group-icons) {
+                transform: translateY(-1.8rem);
+            }
+
+            .group-icons span {
+                font-size: 18px !important;
+            }
+
+            .jump-to-data {
+                display: block;
+                text-align: center;
+                font-size: 0.95rem;
+            }
+
+            .group-swipe-hint {
+                display: block;
+                margin: 0;
+                font-size: 0.8rem;
+                opacity: 0.7;
+            }
+        }
+
         .group-buttons-title {
             font-size: 1.25rem;
             font-weight: 700;
